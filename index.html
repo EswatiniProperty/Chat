@@ -20,7 +20,7 @@ input{width:90%;max-width:500px;padding:10px;border-radius:10px;border:1px solid
 </head>
 <body>
 <h1>CHAT</h1>
-<p>Calm. Cool. Works on Safari.</p>
+<p>Calm. Cool. Powered by Google AI.</p>
 <div id="orb"></div>
 <p id="status">Paste your key, then tap Start</p>
 <button id="btn" onclick="toggle()">Start Talking</button>
@@ -29,17 +29,17 @@ input{width:90%;max-width:500px;padding:10px;border-radius:10px;border:1px solid
 <input id="textInput" placeholder="Or type here..." />
 <button onclick="sendText()">Send</button>
 </div>
-<p style="font-size:12px;color:#888">Groq Free Key - paste once, it saves</p>
-<input id="key" placeholder="Paste gsk_... here" />
+<p style="font-size:12px;color:#888">Google AI Key - paste once, it saves</p>
+<input id="key" placeholder="Paste AIza... here" />
 <script>
-let listening = false, mediaRecorder, audioChunks = [], audioContext, analyser, silenceTimer, stream;
-let messages = [{role:'system', content:'You are Chat. Calm, cool, confident, a little witty like a trusted friend. Short natural sentences, like a real conversation. Never sound like a robot. You are the users personal Batcomputer. Remember what the user says. Keep answers under 3 sentences unless they ask for more.'}];
+let listening = false, mediaRecorder, audioChunks = [], audioContext, analyser, stream;
+let historyText = "You are Chat. Calm, cool, confident, a little witty like a trusted friend. Short natural sentences, like a real conversation. Never sound like a robot. You are the users personal Batcomputer. Keep answers under 3 sentences unless they ask for more.";
 const orb = document.getElementById('orb');
 const statusEl = document.getElementById('status');
 const logEl = document.getElementById('log');
 const keyInput = document.getElementById('key');
-keyInput.value = localStorage.getItem('groqKey') || '';
-keyInput.onchange = () => localStorage.setItem('groqKey', keyInput.value.trim());
+keyInput.value = localStorage.getItem('geminiKey') || '';
+keyInput.onchange = () => localStorage.setItem('geminiKey', keyInput.value.trim());
 
 function addMsg(who, text){
   const div = document.createElement('div');
@@ -60,33 +60,32 @@ function speak(text){
   u.onend = () => { if(listening) startRecording(); };
   window.speechSynthesis.speak(u);
 }
-async function transcribe(audioBlob){
-  const key = keyInput.value.trim();
-  const form = new FormData();
-  form.append('file', audioBlob, 'voice.webm');
-  form.append('model', 'whisper-large-v3');
-  form.append('language', 'en');
-  const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-    method:'POST', headers:{'Authorization':'Bearer '+key}, body: form
+function blobToBase64(blob){
+  return new Promise(res=>{
+    const r = new FileReader();
+    r.onloadend = ()=> res(r.result.split(',')[1]);
+    r.readAsDataURL(blob);
   });
-  const data = await res.json();
-  return data.text || '';
 }
-async function getReply(userText){
+async function askGemini(userText, audioBase64, mimeType){
   const key = keyInput.value.trim();
-  if(!key) return "Paste your free Groq key in the box below first.";
-  messages.push({role:'user', content:userText});
+  if(!key) return "Paste your Google AI key in the box below first.";
+  const parts = [];
+  if(audioBase64){
+    parts.push({inline_data:{mime_type: mimeType || 'audio/webm', data: audioBase64}});
+    parts.push({text: "Listen to this voice message and reply as Chat. First, understand what the user said. Conversation so far: " + historyText + ". Reply in a calm, cool way, under 3 sentences."});
+  } else {
+    parts.push({text: "You are Chat. Conversation so far: " + historyText + "\nUser: " + userText + "\nReply calm and cool, under 3 sentences."});
+  }
   try{
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method:'POST',
-      headers:{'Authorization':'Bearer '+key, 'Content-Type':'application/json'},
-      body: JSON.stringify({model:'openai/gpt-oss-20b', messages: messages, temperature:0.7, max_tokens:180})
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + key, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({contents:[{parts: parts}], generationConfig:{maxOutputTokens:200, temperature:0.7}})
     });
     const data = await res.json();
-    if(data.error) return "Free limit hit, or key wrong. Check key and try again.";
-    const reply = data.choices[0].message.content;
-    messages.push({role:'assistant', content:reply});
-    if(messages.length > 21) messages = [messages[0], ...messages.slice(-20)];
+    if(data.error) return "Error: " + data.error.message + " - Check your key, or you hit the free limit for today.";
+    const reply = data.candidates[0].content.parts[0].text;
+    historyText += "\nUser: " + (userText || "[voice message]") + "\nChat: " + reply;
     return reply;
   }catch(e){ return "Connection trouble. Try again."; }
 }
@@ -94,12 +93,11 @@ async function sendText(){
   const inp = document.getElementById('textInput');
   const t = inp.value.trim(); if(!t) return; inp.value='';
   addMsg('You', t); statusEl.textContent = "Thinking...";
-  const reply = await getReply(t); addMsg('Chat', reply); speak(reply);
+  const reply = await askGemini(t, null); addMsg('Chat', reply); speak(reply);
 }
 async function startRecording(){
-  try{
-    stream = await navigator.mediaDevices.getUserMedia({audio:true});
-  }catch(e){ statusEl.textContent = "Allow mic access, then tap Start again."; return; }
+  try{ stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ statusEl.textContent = "Allow mic, then tap Start again."; return; }
   audioChunks = [];
   mediaRecorder = new MediaRecorder(stream);
   mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
@@ -110,21 +108,17 @@ async function startRecording(){
     const blob = new Blob(audioChunks, {type:'audio/webm'});
     if(blob.size < 1000){ if(listening) startRecording(); return; }
     statusEl.textContent = "Heard you, thinking...";
-    const text = await transcribe(blob);
-    if(!text.trim()){ if(listening) startRecording(); return; }
-    addMsg('You', text);
-    const reply = await getReply(text);
+    const base64 = await blobToBase64(blob);
+    const reply = await askGemini("", base64, 'audio/webm');
     addMsg('Chat', reply);
     speak(reply);
   };
   mediaRecorder.start();
   orb.classList.add('listening');
   statusEl.textContent = "Listening... pause and I'll answer";
-  // Silence detection - like a person knowing you're done
   audioContext = new (window.AudioContext || window.webkitAudioContext)();
   const source = audioContext.createMediaStreamSource(stream);
-  analyser = audioContext.createAnalyser();
-  analyser.fftSize = 512;
+  analyser = audioContext.createAnalyser(); analyser.fftSize = 512;
   source.connect(analyser);
   const data = new Uint8Array(analyser.frequencyBinCount);
   let lastLoud = Date.now();
@@ -133,11 +127,8 @@ async function startRecording(){
     analyser.getByteFrequencyData(data);
     let vol = 0; for(let i=0;i<data.length;i++) vol += data[i]; vol = vol / data.length;
     if(vol > 12) lastLoud = Date.now();
-    if(Date.now() - lastLoud > 1800 && Date.now() - lastLoud < 10000){
-      // 1.8 sec silence = done
-      mediaRecorder.stop();
-      audioContext.close();
-      return;
+    if(Date.now() - lastLoud > 1800){
+      mediaRecorder.stop(); audioContext.close(); return;
     }
     requestAnimationFrame(check);
   };
@@ -152,8 +143,7 @@ function toggle(){
     document.getElementById('btn').textContent = "Start Talking";
     if(mediaRecorder && mediaRecorder.state==='recording') mediaRecorder.stop();
     window.speechSynthesis.cancel();
-    statusEl.textContent = "Paused";
-    orb.className = '';
+    statusEl.textContent = "Paused"; orb.className = '';
   }
 }
 document.getElementById('textInput').addEventListener('keydown', e=>{ if(e.key==='Enter') sendText(); });
