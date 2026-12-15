@@ -1,10 +1,15 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CHAT">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0a">
 <title>CHAT</title>
 <style>
-body{background:#0a0a0a;color:white;font-family:sans-serif;text-align:center;padding:20px}
+body{background:#0a0a0a;color:white;font-family:sans-serif;text-align:center;padding:20px;padding-top:50px}
 #orb{width:150px;height:150px;border-radius:50%;background:#1e90ff;margin:30px auto;box-shadow:0 0 40px #1e90ff}
 #orb.listening{background:#00ff88;box-shadow:0 0 60px #00ff88;transform:scale(1.1)}
 #orb.speaking{background:#a855f7;box-shadow:0 0 60px #a855f7}
@@ -44,8 +49,6 @@ const logEl = document.getElementById('log');
 const keyInput = document.getElementById('key');
 keyInput.value = localStorage.getItem('geminiKey') || '';
 keyInput.onchange = () => localStorage.setItem('geminiKey', keyInput.value.trim());
-
-// Typing animation for "created by Sam."
 const creditText = "created by Sam.";
 let creditIndex = 0;
 const creditEl = document.getElementById('credit');
@@ -57,7 +60,6 @@ function typeCredit(){
   }
 }
 typeCredit();
-
 function addMsg(who, text){
   const div = document.createElement('div');
   div.className = who === 'You' ? 'you' : 'chat';
