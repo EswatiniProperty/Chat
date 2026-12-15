@@ -97,7 +97,7 @@ async function askGemini(userText, audioBase64, mimeType){
     parts.push({text: "You are Chat. Conversation so far: " + historyText + "\nUser: " + userText + "\nReply calm and cool, under 3 sentences."});
   }
   try{
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + key, {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + key, {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({contents:[{parts: parts}], generationConfig:{maxOutputTokens:200, temperature:0.7}})
     });
