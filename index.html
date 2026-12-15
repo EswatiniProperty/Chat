@@ -105,7 +105,7 @@ async function askGemini(userText, audioBase64, mimeType){
   } else {
     parts.push({text: "You are Chat. Conversation so far: " + historyText + "\nUser: " + userText + "\nReply calm and cool, under 3 sentences. No timestamps."});
   }
-  const models = ['gemini-3.8-flash','gemini-2.5-flash','gemini-2.0-flash-lite'];
+  const models = ['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3-flash-preview'];
   let lastError = "";
   for(const model of models){
     try{
@@ -116,15 +116,14 @@ async function askGemini(userText, audioBase64, mimeType){
       const data = await res.json();
       if(data.error){
         lastError = data.error.message;
-        if(data.error.status === 'UNAVAILABLE' || data.error.code === 503) continue;
-        return "Error: " + lastError;
+        continue;
       }
       let reply = cleanReply(data.candidates[0].content.parts[0].text);
       historyText += "\nUser: " + (userText || "[voice message]") + "\nChat: " + reply;
       return reply;
     }catch(e){ lastError = "Connection trouble"; }
   }
-  return "Google is super busy right now, give me 30 seconds and try again.";
+  return "Google is super busy right now, give me 30 seconds and try again. Last error: " + lastError;
 }
 async function sendText(){
   const inp = document.getElementById('textInput');
