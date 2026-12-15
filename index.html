@@ -16,11 +16,15 @@ input{width:90%;max-width:500px;padding:10px;border-radius:10px;border:1px solid
 #typeBox{display:flex;max-width:500px;margin:10px auto;gap:8px}
 #typeBox input{flex:1}
 #typeBox button{margin:0;padding:10px 15px;font-size:16px}
+#credit{color:#888;font-size:14px;min-height:20px;margin-top:5px;letter-spacing:1px}
+#credit::after{content:'|';animation:blink 0.8s infinite;color:#1e90ff}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
 </style>
 </head>
 <body>
 <h1>CHAT</h1>
 <p>Calm. Cool. Powered by Google AI.</p>
+<p id="credit"></p>
 <div id="orb"></div>
 <p id="status">Paste your key, then tap Start</p>
 <button id="btn" onclick="toggle()">Start Talking</button>
@@ -40,6 +44,19 @@ const logEl = document.getElementById('log');
 const keyInput = document.getElementById('key');
 keyInput.value = localStorage.getItem('geminiKey') || '';
 keyInput.onchange = () => localStorage.setItem('geminiKey', keyInput.value.trim());
+
+// Typing animation for "created by Sam."
+const creditText = "created by Sam.";
+let creditIndex = 0;
+const creditEl = document.getElementById('credit');
+function typeCredit(){
+  if(creditIndex <= creditText.length){
+    creditEl.textContent = creditText.slice(0, creditIndex);
+    creditIndex++;
+    setTimeout(typeCredit, 90);
+  }
+}
+typeCredit();
 
 function addMsg(who, text){
   const div = document.createElement('div');
