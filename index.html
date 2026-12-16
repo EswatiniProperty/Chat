@@ -10,11 +10,12 @@
 <title>CHAT</title>
 <style>
 body{background:#0a0a0a;color:white;font-family:sans-serif;text-align:center;padding:20px;padding-top:50px}
-#orb{width:150px;height:150px;border-radius:50%;background:#1e90ff;margin:30px auto;box-shadow:0 0 40px #1e90ff}
+#orb{width:150px;height:150px;border-radius:50%;background:#1e90ff;margin:30px auto;box-shadow:0 0 40px #1e90ff;transition:all .3s}
 #orb.listening{background:#00ff88;box-shadow:0 0 60px #00ff88;transform:scale(1.1)}
-#orb.speaking{background:#a855f7;box-shadow:0 0 60px #a855f7}
+#orb.speaking{background:#a855f7;box-shadow:0 0 60px #a855f7;animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
 button{background:#1e90ff;color:white;border:none;padding:15px 30px;font-size:18px;border-radius:30px;margin-top:10px}
-#log{text-align:left;max-width:500px;margin:20px auto;background:#111;padding:15px;border-radius:15px;height:300px;overflow-y:auto}
+#log{text-align:left;max-width:500px;margin:20px auto;background:#111;padding:15px;border-radius:15px;height:320px;overflow-y:auto}
 .you{color:#7dd3fc;margin:10px 0}
 .chat{color:#e879f9;margin:10px 0}
 input{width:90%;max-width:500px;padding:10px;border-radius:10px;border:1px solid #333;background:#111;color:white;margin-top:10px}
@@ -24,16 +25,18 @@ input{width:90%;max-width:500px;padding:10px;border-radius:10px;border:1px solid
 #credit{color:#888;font-size:14px;min-height:20px;margin-top:5px;letter-spacing:1px}
 #credit::after{content:'|';animation:blink 0.8s infinite;color:#1e90ff}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+#clearBtn{background:#222;font-size:12px;padding:8px 15px;margin-top:5px}
 </style>
 </head>
 <body>
-<h1>CHAT</h1>
+<h1>J.A.R.V.I.S</h1>
 <p>Calm. Cool. Powered by Google AI.</p>
 <p id="credit"></p>
 <div id="orb"></div>
 <p id="status">Paste your key, then tap Start</p>
 <button id="btn" onclick="toggle()">Start Talking</button>
 <div id="log"></div>
+<button id="clearBtn" onclick="clearMemory()">Forget everything</button>
 <div id="typeBox">
 <input id="textInput" placeholder="Or type here..." />
 <button onclick="sendText()">Send</button>
@@ -42,7 +45,7 @@ input{width:90%;max-width:500px;padding:10px;border-radius:10px;border:1px solid
 <input id="key" placeholder="Paste AIza... here" />
 <script>
 let listening = false, mediaRecorder, audioChunks = [], audioContext, analyser, stream;
-let historyText = "You are Chat. Calm, cool, confident, a little witty like a trusted friend. Short natural sentences, like a real conversation. Never sound like a robot. You are the users personal Batcomputer. Keep answers under 3 sentences unless they ask for more. Never include timestamps like 00:03 in your answer.";
+let historyText = localStorage.getItem('jarvisMemory') || "You are J.A.R.V.I.S, the user's personal AI, like in Iron Man. Your boss is Sam. You are calm, loyal, confident, a little witty, and very smart. You talk like a real trusted friend and assistant, not a robot. You remember everything Sam tells you. You can talk as long as needed - tell stories, explain things deeply, joke, debate, help with anything. If Sam asks something short, answer short. If he wants a long chat, go long. Never say you are Gemini or Google. You are J.A.R.V.I.S, created by Sam. Never include timestamps.";
 const orb = document.getElementById('orb');
 const statusEl = document.getElementById('status');
 const logEl = document.getElementById('log');
@@ -60,6 +63,14 @@ function typeCredit(){
   }
 }
 typeCredit();
+function saveMemory(){ localStorage.setItem('jarvisMemory', historyText.slice(-8000)); }
+function clearMemory(){
+  historyText = "You are J.A.R.V.I.S, the user's personal AI, like in Iron Man. Your boss is Sam.";
+  localStorage.removeItem('jarvisMemory');
+  logEl.innerHTML = '';
+  addMsg('Chat', 'Memory cleared, Sir. Fresh start.');
+  speak('Memory cleared, Sir. Fresh start.');
+}
 function addMsg(who, text){
   const div = document.createElement('div');
   div.className = who === 'You' ? 'you' : 'chat';
@@ -74,14 +85,14 @@ function cleanReply(t){ return t.replace(/\d{2}:\d{2}/g, '').replace(/\s+/g,' ')
 function speak(text){
   text = cleanReply(text);
   orb.classList.add('speaking');
-  statusEl.textContent = "Chat is speaking...";
+  statusEl.textContent = "J.A.R.V.I.S is speaking...";
   window.speechSynthesis.cancel();
   window.speechSynthesis.resume();
   setTimeout(()=>{
     const u = new SpeechSynthesisUtterance(text);
     u.rate = 0.95; u.pitch = 0.85; u.volume = 1;
     const voices = window.speechSynthesis.getVoices();
-    const v = voices.find(x=>x.name.includes('Samantha') || x.name.includes('Daniel') || x.lang === 'en-US') || voices.find(x=>x.lang && x.lang.startsWith('en'));
+    const v = voices.find(x=>x.name.includes('Daniel') || x.name.includes('Samantha') || x.lang === 'en-US') || voices.find(x=>x.lang && x.lang.startsWith('en'));
     if(v) u.voice = v;
     u.onend = () => { orb.classList.remove('speaking'); if(listening) startRecording(); };
     u.onerror = () => { orb.classList.remove('speaking'); if(listening) startRecording(); };
@@ -97,13 +108,13 @@ function blobToBase64(blob){
 }
 async function askGemini(userText, audioBase64, mimeType){
   const key = keyInput.value.trim();
-  if(!key) return "Paste your Google AI key in the box below first.";
+  if(!key) return "Paste your Google AI key in the box below first, Sir.";
   const parts = [];
   if(audioBase64){
     parts.push({inline_data:{mime_type: mimeType || 'audio/webm', data: audioBase64}});
-    parts.push({text: "Listen to this voice message and reply as Chat. Do NOT include timestamps. First, understand what the user said. Conversation so far: " + historyText + ". Reply in a calm, cool way, under 3 sentences."});
+    parts.push({text: "Listen to this voice message and reply as J.A.R.V.I.S. Do NOT include timestamps. Conversation so far: " + historyText + ". Reply naturally, as long as needed."});
   } else {
-    parts.push({text: "You are Chat. Conversation so far: " + historyText + "\nUser: " + userText + "\nReply calm and cool, under 3 sentences. No timestamps."});
+    parts.push({text: "You are J.A.R.V.I.S. Conversation so far: " + historyText + "\nSam: " + userText + "\nReply naturally, as long as needed. No timestamps."});
   }
   const models = ['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3-flash-preview'];
   let lastError = "";
@@ -111,19 +122,17 @@ async function askGemini(userText, audioBase64, mimeType){
     try{
       const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + key, {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({contents:[{parts: parts}], generationConfig:{maxOutputTokens:200, temperature:0.7}})
+        body: JSON.stringify({contents:[{parts: parts}], generationConfig:{maxOutputTokens:800, temperature:0.8}})
       });
       const data = await res.json();
-      if(data.error){
-        lastError = data.error.message;
-        continue;
-      }
+      if(data.error){ lastError = data.error.message; continue; }
       let reply = cleanReply(data.candidates[0].content.parts[0].text);
-      historyText += "\nUser: " + (userText || "[voice message]") + "\nChat: " + reply;
+      historyText += "\nSam: " + (userText || "[voice message]") + "\nJ.A.R.V.I.S: " + reply;
+      saveMemory();
       return reply;
     }catch(e){ lastError = "Connection trouble"; }
   }
-  return "Google is super busy right now, give me 30 seconds and try again. Last error: " + lastError;
+  return "Google is super busy right now, Sir. Give me 30 seconds and try again.";
 }
 async function sendText(){
   const inp = document.getElementById('textInput');
